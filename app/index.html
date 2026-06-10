@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clarity++ | Visualizador de Memoria C++</title>
+    <meta name="description" content="Clarity++ — Visualizador interactivo de memoria C++ con depuración paso a paso usando GDB.">
+
+    <!-- Google Fonts: JetBrains Mono + Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* ============================================
+           DESIGN SYSTEM — CSS Custom Properties
+           ============================================ */
+        :root {
+            /* Base Colors (GitHub Dark) */
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #1c2128;
+            --bg-surface: #21262d;
+            --bg-overlay: #30363d;
+
+            /* Borders */
+            --border-default: #30363d;
+            --border-muted: #21262d;
+            --border-subtle: rgba(240, 246, 252, 0.1);
+
+            /* Text */
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-tertiary: #6e7681;
+            --text-placeholder: #484f58;
+
+            /* Accent Colors */
+            --accent-blue: #58a6ff;
+            --accent-purple: #d2a8ff;
+            --accent-green: #3fb950;
+            --accent-orange: #f78166;
+            --accent-red: #ff7b72;
+            --accent-yellow: #d29922;
+            --accent-cyan: #79c0ff;
+            --accent-pink: #f778ba;
+
+            /* Semantic */
+            --color-pointer: var(--accent-purple);
+            --color-stack: var(--accent-blue);
+            --color-heap: var(--accent-purple);
+            --color-value: #7ee787;
+            --color-null: var(--text-tertiary);
+            --color-uninit: var(--accent-orange);
+            --color-changed: var(--accent-yellow);
+
+            /* Glassmorphism */
+            --glass-bg: rgba(22, 27, 34, 0.85);
+            --glass-blur: blur(16px);
+            --glass-border: rgba(240, 246, 252, 0.08);
+
+            /* Spacing */
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 16px;
+            --radius-xl: 20px;
+
+            /* Typography */
+            --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+
+            /* Shadows */
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+            --shadow-glow-blue: 0 0 20px rgba(88, 166, 255, 0.15);
+            --shadow-glow-purple: 0 0 20px rgba(210, 168, 255, 0.15);
+
+            /* Transitions */
+            --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-slow: 400ms cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ============================================
+           RESET & BASE
+           ============================================ */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: var(--font-ui);
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Scrollbar Styling */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--bg-overlay); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); }
+
+        /* ============================================
+           APP LAYOUT
+           ============================================ */
+        .app-layout {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* ============================================
+           HEADER
+           ============================================ */
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            height: 48px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-default);
+            flex-shrink: 0;
+            z-index: 100;
+        }
+
+        .app-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .app-logo h1 {
+            font-family: var(--font-ui);
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .badge {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            color: var(--bg-primary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .header-status {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .step-display {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-secondary);
+            padding: 4px 12px;
+            background: var(--bg-surface);
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-default);
+        }
+
+        .line-display {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--accent-yellow);
+        }
+
+        /* ============================================
+           MAIN CONTENT AREA
+           ============================================ */
+        .main-content {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* ============================================
+           CODE EDITOR PANEL
+           ============================================ */
+        .editor-panel {
+            width: 35%;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border-default);
+            background: var(--bg-primary);
+        }
+
+        .editor-tab-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            height: 34px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-default);
+            font-size: 12px;
+        }
+
+        .editor-tab {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-secondary);
+        }
+
+        .editor-tab .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-blue);
+        }
+
+        .editor-container {
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* ============================================
+           VISUALIZER PANEL
+           ============================================ */
+        .visualizer-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-primary);
+            position: relative;
+            min-height: 0;
+        }
+
+        .visualizer-scroll {
+            flex: 1;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 24px;
+            position: relative;
+        }
+
+        #arrows-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        .memory-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            height: 100%;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ============================================
+           MEMORY SECTIONS
+           ============================================ */
+        .memory-section {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .section-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border-muted);
+        }
+
+        .section-icon {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .section-icon.stack { background: var(--color-stack); box-shadow: var(--shadow-glow-blue); }
+        .section-icon.heap { background: var(--color-heap); box-shadow: var(--shadow-glow-purple); }
+
+        .section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .section-subtitle {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            margin-left: auto;
+        }
+
+        /* ============================================
+           STACK FRAME
+           ============================================ */
+        .stack-area {
+            flex: 1;
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-md);
+            background: var(--bg-secondary);
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            overflow: hidden;
+        }
+
+        .stack-frame {
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        .frame-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border-default);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--accent-blue);
+            font-family: var(--font-mono);
+        }
+
+        .frame-header .frame-icon {
+            opacity: 0.7;
+        }
+
+        .memory-cell {
+            display: grid;
+            grid-template-columns: minmax(40px, auto) 1fr auto;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 14px;
+            border-bottom: 1px solid var(--border-muted);
+            font-family: var(--font-mono);
+            font-size: 13px;
+            transition: background var(--transition-fast);
+        }
+
+        .memory-cell:last-child { border-bottom: none; }
+        .memory-cell:hover { background: rgba(88, 166, 255, 0.04); }
+
+        .memory-cell.changed {
+            background: rgba(210, 153, 34, 0.08);
+            animation: flash-change 0.6s ease-out;
+        }
+
+        @keyframes flash-change {
+            0% { background: rgba(210, 153, 34, 0.25); }
+            100% { background: rgba(210, 153, 34, 0.08); }
+        }
+
+        .var-name {
+            font-weight: 600;
+            color: var(--accent-cyan);
+        }
+
+        .var-value {
+            text-align: center;
+            color: var(--color-value);
+        }
+
+        .var-value.pointer { color: var(--color-pointer); }
+        .var-value.null { color: var(--color-null); font-style: italic; }
+        .var-value.uninit { color: var(--color-uninit); font-style: italic; }
+
+        .address-label {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            font-family: var(--font-mono);
+            text-align: right;
+        }
+
+        .change-dot {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--color-changed);
+            margin-right: 6px;
+            vertical-align: middle;
+            box-shadow: 0 0 6px rgba(210, 153, 34, 0.5);
+        }
+
+        /* ============================================
+           HEAP BLOCKS
+           ============================================ */
+        .heap-area {
+            flex: 1;
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-md);
+            background: var(--bg-secondary);
+            padding: 16px;
+            position: relative;
+            overflow: auto;
+            min-height: 200px;
+        }
+
+        .heap-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 16px;
+            align-items: start;
+        }
+
+        .heap-block {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--color-pointer);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+            transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .heap-block:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-glow-purple);
+        }
+
+        .heap-block-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 10px;
+            background: rgba(210, 168, 255, 0.08);
+            border-bottom: 1px solid rgba(210, 168, 255, 0.15);
+        }
+
+        .heap-type {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--color-pointer);
+            font-family: var(--font-mono);
+        }
+
+        .heap-address {
+            font-size: 10px;
+            color: var(--text-tertiary);
+            font-family: var(--font-mono);
+        }
+
+        .heap-body { padding: 4px 0; }
+
+        .heap-field {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 10px;
+            padding: 6px 10px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            border-bottom: 1px solid var(--border-muted);
+            align-items: center;
+        }
+
+        .heap-field:last-child { border-bottom: none; }
+
+        .heap-field.pointer-field {
+            background: rgba(210, 168, 255, 0.04);
+        }
+
+        .heap-field-name {
+            font-weight: 500;
+            color: var(--accent-cyan);
+        }
+
+        .heap-field-value {
+            text-align: right;
+            color: var(--color-value);
+        }
+
+        .heap-field-value.pointer { color: var(--color-pointer); }
+        .heap-field-value.null { color: var(--color-null); font-style: italic; }
+        .heap-field-value.uninit { color: var(--color-uninit); font-style: italic; }
+
+        .heap-plain-value {
+            padding: 10px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+        }
+
+        /* ============================================
+           EMPTY / PLACEHOLDER STATES
+           ============================================ */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            gap: 8px;
+            color: var(--text-tertiary);
+            font-size: 13px;
+        }
+
+        .empty-state-icon {
+            font-size: 28px;
+            opacity: 0.4;
+            margin-bottom: 4px;
+        }
+
+        /* ============================================
+           FLOATING CONTROL BAR
+           ============================================ */
+        .floating-controls {
+            position: fixed;
+            bottom: 220px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-lg);
+            z-index: 200;
+            transition: opacity var(--transition-normal), transform var(--transition-normal);
+        }
+
+        .ctrl-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
+            border: none;
+            border-radius: 50%;
+            background: transparent;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            position: relative;
+        }
+
+        .ctrl-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.08);
+            transform: scale(1.1);
+        }
+
+        .ctrl-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .ctrl-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .ctrl-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        .ctrl-btn.compile-btn {
+            width: auto;
+            padding: 0 16px;
+            border-radius: var(--radius-lg);
+            background: linear-gradient(135deg, var(--accent-green), #2ea043);
+            color: white;
+            font-family: var(--font-ui);
+            font-size: 13px;
+            font-weight: 600;
+            gap: 6px;
+        }
+
+        .ctrl-btn.compile-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, #3fb950, #2ea043);
+            transform: scale(1.03);
+            box-shadow: 0 0 16px rgba(63, 185, 80, 0.3);
+        }
+
+        .ctrl-btn.compile-btn:disabled {
+            opacity: 0.5;
+            background: var(--bg-overlay);
+        }
+
+        .ctrl-btn.reset-btn:hover:not(:disabled) {
+            color: var(--accent-red);
+        }
+
+        .ctrl-divider {
+            width: 1px;
+            height: 24px;
+            background: var(--border-default);
+            margin: 0 4px;
+        }
+
+        .ctrl-step-label {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-secondary);
+            padding: 0 8px;
+            white-space: nowrap;
+            min-width: 80px;
+            text-align: center;
+        }
+
+        /* ============================================
+           LOG PANEL (VS Code Terminal Style)
+           ============================================ */
+        .log-panel {
+            flex-shrink: 0;
+            height: 200px;
+            min-height: 80px;
+            max-height: 50vh;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border-default);
+            display: flex;
+            flex-direction: column;
+            z-index: 90;
+        }
+
+        .log-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            height: 34px;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border-default);
+            flex-shrink: 0;
+            cursor: default;
+        }
+
+        .log-header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .log-tab {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-primary);
+            padding: 6px 0;
+            border-bottom: 2px solid var(--accent-blue);
+        }
+
+        .log-badge {
+            font-size: 10px;
+            font-weight: 600;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9px;
+            background: var(--accent-blue);
+            color: var(--bg-primary);
+        }
+
+        .log-header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .log-timer {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            color: var(--text-tertiary);
+            padding: 2px 8px;
+            background: var(--bg-surface);
+            border-radius: var(--radius-sm);
+        }
+
+        .log-clear-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 26px;
+            border: none;
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text-tertiary);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+
+        .log-clear-btn:hover {
+            background: var(--bg-surface);
+            color: var(--text-primary);
+        }
+
+        .log-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px 16px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .log-entry {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 1px 0;
+            animation: log-fade-in 0.2s ease-out;
+        }
+
+        @keyframes log-fade-in {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .log-time {
+            color: var(--text-tertiary);
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .log-level {
+            font-weight: 600;
+            white-space: nowrap;
+            flex-shrink: 0;
+            min-width: 44px;
+        }
+
+        .log-level.info { color: var(--accent-blue); }
+        .log-level.ok   { color: var(--accent-green); }
+        .log-level.warn { color: var(--accent-yellow); }
+        .log-level.error { color: var(--accent-red); }
+        .log-level.step { color: var(--accent-purple); }
+
+        .log-msg { color: var(--text-primary); word-break: break-word; }
+        .log-msg.error-text { color: var(--accent-red); }
+
+        /* Spinner */
+        .log-spinner {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid var(--text-tertiary);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+            flex-shrink: 0;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Resize Handle */
+        .log-resize-handle {
+            height: 4px;
+            cursor: ns-resize;
+            background: transparent;
+            position: relative;
+        }
+
+        .log-resize-handle::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 3px;
+            border-radius: 2px;
+            background: var(--bg-overlay);
+            opacity: 0;
+            transition: opacity var(--transition-fast);
+        }
+
+        .log-resize-handle:hover::after { opacity: 1; }
+
+        /* ============================================
+           LOADING OVERLAY
+           ============================================ */
+        .loading-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(13, 17, 23, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 60;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .loading-overlay.active { display: flex; }
+
+        .loading-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .loading-spinner-large {
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border-default);
+            border-top-color: var(--accent-blue);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .loading-text {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* Monaco editor line highlight (injected via JS) */
+        .current-line-highlight {
+            background: rgba(88, 166, 255, 0.08) !important;
+        }
+
+        .current-line-glyph {
+            background: var(--accent-yellow) !important;
+            width: 3px !important;
+            margin-left: 3px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout" id="app">
+
+        <!-- ========== HEADER ========== -->
+        <header class="app-header">
+            <div class="app-logo">
+                <h1>Clarity++</h1>
+                <span class="badge">Beta</span>
+            </div>
+            <div class="header-status">
+                <span class="line-display" id="current-line-info"></span>
+                <span class="step-display" id="step-indicator">Paso 0 / 0</span>
+            </div>
+        </header>
+
+        <!-- ========== MAIN CONTENT ========== -->
+        <div class="main-content">
+
+            <!-- Code Editor -->
+            <section class="editor-panel">
+                <div class="editor-tab-bar">
+                    <div class="editor-tab">
+                        <span class="dot"></span>
+                        <span>main.cpp</span>
+                    </div>
+                    <span style="font-size:11px; color:var(--text-tertiary);">C++</span>
+                </div>
+                <div class="editor-container" id="editor-container"></div>
+            </section>
+
+            <!-- Memory Visualizer -->
+            <section class="visualizer-panel" id="visualizer-area">
+                <div class="loading-overlay" id="loading-overlay">
+                    <div class="loading-content">
+                        <div class="loading-spinner-large"></div>
+                        <div class="loading-text">Procesando traza de memoria…</div>
+                    </div>
+                </div>
+
+                <svg id="arrows-svg">
+                    <defs>
+                        <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                            <polygon points="0 0, 10 3.5, 0 7" fill="#d2a8ff" />
+                        </marker>
+                        <marker id="arrowhead-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                            <polygon points="0 0, 10 3.5, 0 7" fill="#58a6ff" />
+                        </marker>
+                    </defs>
+                </svg>
+
+                <div class="visualizer-scroll" id="visualizer-scroll">
+                    <div class="memory-grid">
+                        <!-- Stack Section -->
+                        <div class="memory-section">
+                            <div class="section-header">
+                                <div class="section-icon stack"></div>
+                                <span class="section-title">Stack</span>
+                                <span class="section-subtitle">Memoria Local</span>
+                            </div>
+                            <div class="stack-area" id="stack-container">
+                                <div class="empty-state">
+                                    <div class="empty-state-icon">⬚</div>
+                                    <span>Esperando ejecución…</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Heap Section -->
+                        <div class="memory-section">
+                            <div class="section-header">
+                                <div class="section-icon heap"></div>
+                                <span class="section-title">Heap</span>
+                                <span class="section-subtitle">Memoria Dinámica</span>
+                            </div>
+                            <div class="heap-area" id="heap-container">
+                                <div class="empty-state">
+                                    <div class="empty-state-icon">◇</div>
+                                    <span>Sin asignaciones dinámicas</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- ========== LOG PANEL ========== -->
+        <div class="log-panel" id="log-panel">
+            <div class="log-resize-handle" id="log-resize-handle"></div>
+            <div class="log-header">
+                <div class="log-header-left">
+                    <span class="log-tab">Consola</span>
+                    <span class="log-badge" id="log-count">0</span>
+                </div>
+                <div class="log-header-right">
+                    <span class="log-timer" id="log-timer">0.0s</span>
+                    <button class="log-clear-btn" id="log-clear-btn" title="Limpiar consola">
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                            <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="log-body" id="log-body">
+                <div class="log-entry">
+                    <span class="log-time">--:--:--</span>
+                    <span class="log-level info">INFO</span>
+                    <span class="log-msg">Clarity++ listo. Escribe tu código C++ y presiona Compilar.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ========== FLOATING CONTROLS ========== -->
+        <div class="floating-controls" id="floating-controls">
+            <button class="ctrl-btn compile-btn" id="btn-compile" title="Compilar y Ejecutar">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+                <span>Compilar</span>
+            </button>
+            <div class="ctrl-divider"></div>
+            <button class="ctrl-btn" id="btn-prev" disabled title="Paso Anterior">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <span class="ctrl-step-label" id="ctrl-step-label">0 / 0</span>
+            <button class="ctrl-btn" id="btn-next" disabled title="Siguiente Paso">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 18h2V6h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+            <div class="ctrl-divider"></div>
+            <button class="ctrl-btn reset-btn" id="btn-reset" disabled title="Reiniciar">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.65 6.35A7.958 7.958 0 0 0 12 4C7.58 4 4.01 7.58 4.01 12S7.58 20 12 20c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+            </button>
+        </div>
+
+    </div>
+
+    <!-- ========== MONACO EDITOR CDN ========== -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.36.1/min/vs/loader.min.js"></script>
+    <script>
+    (function() {
+        'use strict';
+
+        // =============================================
+        //  1. CONFIGURATION & STATE
+        // =============================================
+        let editor = null;
+        let executionTrace = [];
+        let currentStep = -1;
+        let decorations = [];
+        let logCount = 0;
+        let timerInterval = null;
+        let timerStart = 0;
+
+        const defaultCode =
+`#include <iostream>
+
+int main() {
+    int a = 10;
+    int* ptr = new int(20);
+    int b = a + *ptr;
+
+    delete ptr;
+    return 0;
+}`;
+
+        // DOM References
+        const $ = id => document.getElementById(id);
+        const btnCompile      = $('btn-compile');
+        const btnNext         = $('btn-next');
+        const btnPrev         = $('btn-prev');
+        const btnReset        = $('btn-reset');
+        const stepIndicator   = $('step-indicator');
+        const ctrlStepLabel   = $('ctrl-step-label');
+        const lineInfo        = $('current-line-info');
+        const stackContainer  = $('stack-container');
+        const heapContainer   = $('heap-container');
+        const arrowsSvg       = $('arrows-svg');
+        const loadingOverlay  = $('loading-overlay');
+        const logBody         = $('log-body');
+        const logCountBadge   = $('log-count');
+        const logTimerEl      = $('log-timer');
+        const logClearBtn     = $('log-clear-btn');
+        const logResizeHandle = $('log-resize-handle');
+        const logPanel        = $('log-panel');
+        const visualizerScroll = $('visualizer-scroll');
+
+        // =============================================
+        //  2. MONACO EDITOR SETUP
+        // =============================================
+        require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.36.1/min/vs' }});
+        require(['vs/editor/editor.main'], function() {
+            // Define a custom dark theme matching our palette
+            monaco.editor.defineTheme('clarity-dark', {
+                base: 'vs-dark',
+                inherit: true,
+                rules: [
+                    { token: 'comment', foreground: '6e7681', fontStyle: 'italic' },
+                    { token: 'keyword', foreground: 'ff7b72' },
+                    { token: 'string', foreground: 'a5d6ff' },
+                    { token: 'number', foreground: '79c0ff' },
+                    { token: 'type', foreground: 'ffa657' },
+                    { token: 'identifier', foreground: 'e6edf3' },
+                ],
+                colors: {
+                    'editor.background': '#0d1117',
+                    'editor.foreground': '#e6edf3',
+                    'editor.lineHighlightBackground': '#161b2280',
+                    'editor.selectionBackground': '#264f7840',
+                    'editorCursor.foreground': '#58a6ff',
+                    'editorLineNumber.foreground': '#484f58',
+                    'editorLineNumber.activeForeground': '#8b949e',
+                    'editor.inactiveSelectionBackground': '#264f7820',
+                    'editorIndentGuide.background': '#21262d',
+                    'editorIndentGuide.activeBackground': '#30363d',
+                }
+            });
+
+            editor = monaco.editor.create($('editor-container'), {
+                value: defaultCode,
+                language: 'cpp',
+                theme: 'clarity-dark',
+                automaticLayout: true,
+                fontSize: 14,
+                fontFamily: "'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
+                fontLigatures: true,
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                padding: { top: 12, bottom: 12 },
+                renderLineHighlight: 'gutter',
+                cursorBlinking: 'smooth',
+                cursorSmoothCaretAnimation: 'on',
+                smoothScrolling: true,
+                bracketPairColorization: { enabled: true },
+            });
+        });
+
+        // =============================================
+        //  3. LOG PANEL
+        // =============================================
+        function addLog(level, message, isSpinner) {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('es-ES', { hour12: false });
+            const levelLabels = { info: 'INFO', ok: '  OK', warn: 'WARN', error: 'ERR!', step: 'STEP' };
+
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+
+            const spinnerHtml = isSpinner ? '<span class="log-spinner"></span>' : '';
+            const msgClass = level === 'error' ? 'log-msg error-text' : 'log-msg';
+
+            entry.innerHTML = `
+                <span class="log-time">${timeStr}</span>
+                <span class="log-level ${level}">${levelLabels[level] || level}</span>
+                <span class="${msgClass}">${spinnerHtml}${escapeHtml(message)}</span>
+            `;
+
+            logBody.appendChild(entry);
+            logBody.scrollTop = logBody.scrollHeight;
+            logCount++;
+            logCountBadge.textContent = logCount;
+
+            return entry;
+        }
+
+        function removeSpinnersFromLog() {
+            logBody.querySelectorAll('.log-spinner').forEach(s => s.remove());
+        }
+
+        function startTimer() {
+            timerStart = performance.now();
+            logTimerEl.textContent = '0.0s';
+            timerInterval = setInterval(() => {
+                const elapsed = ((performance.now() - timerStart) / 1000).toFixed(1);
+                logTimerEl.textContent = `${elapsed}s`;
+            }, 100);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+            const elapsed = ((performance.now() - timerStart) / 1000).toFixed(1);
+            logTimerEl.textContent = `${elapsed}s`;
+        }
+
+        logClearBtn.addEventListener('click', () => {
+            logBody.innerHTML = '';
+            logCount = 0;
+            logCountBadge.textContent = '0';
+        });
+
+        // Log panel resizing
+        (function initLogResize() {
+            let isResizing = false;
+            let startY = 0;
+            let startHeight = 0;
+
+            logResizeHandle.addEventListener('mousedown', (e) => {
+                isResizing = true;
+                startY = e.clientY;
+                startHeight = logPanel.offsetHeight;
+                document.body.style.cursor = 'ns-resize';
+                document.body.style.userSelect = 'none';
+                e.preventDefault();
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isResizing) return;
+                const delta = startY - e.clientY;
+                const newHeight = Math.max(80, Math.min(window.innerHeight * 0.5, startHeight + delta));
+                logPanel.style.height = newHeight + 'px';
+            });
+
+            document.addEventListener('mouseup', () => {
+                if (isResizing) {
+                    isResizing = false;
+                    document.body.style.cursor = '';
+                    document.body.style.userSelect = '';
+                }
+            });
+        })();
+
+        // =============================================
+        //  4. COMPILE & RUN
+        // =============================================
+        btnCompile.addEventListener('click', async () => {
+            const code = editor.getValue();
+            setCompiling(true);
+
+            addLog('info', 'Enviando código al servidor local…');
+            addLog('info', 'Compilando con g++ -g -O0…', true);
+            startTimer();
+
+            try {
+                const response = await fetch('/api/compile_and_run', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code })
+                });
+
+                const data = await response.json();
+                removeSpinnersFromLog();
+
+                // Log stages
+                if (data.stages) {
+                    data.stages.forEach(s => {
+                        if (s.stage === 'compile') {
+                            addLog(s.status === 'ok' ? 'ok' : 'error',
+                                `Compilación ${s.status === 'ok' ? 'exitosa' : 'fallida'} (${s.ms}ms)`);
+                        } else if (s.stage === 'gdb_init') {
+                            addLog('ok', `Sesión GDB iniciada (${s.ms}ms)`);
+                        } else if (s.stage === 'trace') {
+                            addLog('ok', `Traza completada: ${s.steps} pasos (${s.ms}ms)`);
+                        }
+                    });
+                }
+
+                if (data.success && data.trace && data.trace.length > 0) {
+                    executionTrace = data.trace;
+                    currentStep = 0;
+
+                    if (data.warning) {
+                        addLog('warn', data.warning);
+                    }
+
+                    addLog('step', `Procesando frames de memoria (Paso 1 de ${executionTrace.length})…`);
+                    updateUI();
+                    btnNext.disabled = false;
+                    btnReset.disabled = false;
+                    addLog('ok', '¡Visualización lista! Navega con los controles.');
+                } else if (data.success) {
+                    addLog('warn', 'El programa compiló, pero no se capturó una traza ejecutable.');
+                } else {
+                    addLog('error', `Error en etapa "${data.stage || 'backend'}"`);
+                    if (data.error) {
+                        addLog('error', data.error);
+                    }
+                }
+            } catch (error) {
+                removeSpinnersFromLog();
+                addLog('error', `Error de conexión: ${error.message}`);
+            } finally {
+                stopTimer();
+                setCompiling(false);
+            }
+        });
+
+        function setCompiling(isCompiling) {
+            btnCompile.disabled = isCompiling;
+            if (isCompiling) {
+                btnCompile.querySelector('span').textContent = 'Compilando…';
+                loadingOverlay.classList.add('active');
+            } else {
+                btnCompile.querySelector('span').textContent = 'Compilar';
+                loadingOverlay.classList.remove('active');
+            }
+        }
+
+        // =============================================
+        //  5. NAVIGATION
+        // =============================================
+        btnNext.addEventListener('click', () => {
+            if (currentStep < executionTrace.length - 1) {
+                currentStep++;
+                updateUI();
+                addLog('step', `Procesando frames de memoria (Paso ${currentStep + 1} de ${executionTrace.length})…`);
+            }
+        });
+
+        btnPrev.addEventListener('click', () => {
+            if (currentStep > 0) {
+                currentStep--;
+                updateUI();
+                addLog('step', `Retrocediendo al paso ${currentStep + 1} de ${executionTrace.length}…`);
+            }
+        });
+
+        btnReset.addEventListener('click', () => {
+            currentStep = -1;
+            executionTrace = [];
+
+            stackContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⬚</div><span>Esperando ejecución…</span></div>';
+            heapContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon">◇</div><span>Sin asignaciones dinámicas</span></div>';
+            clearArrows();
+
+            btnNext.disabled = true;
+            btnPrev.disabled = true;
+            btnReset.disabled = true;
+            stepIndicator.textContent = 'Paso 0 / 0';
+            ctrlStepLabel.textContent = '0 / 0';
+            lineInfo.textContent = '';
+
+            if (editor) {
+                decorations = editor.deltaDecorations(decorations, []);
+            }
+
+            addLog('info', 'Visualización reiniciada.');
+        });
+
+        // =============================================
+        //  6. UI UPDATE
+        // =============================================
+        function updateUI() {
+            const state = executionTrace[currentStep];
+
+            // Controls
+            btnPrev.disabled = (currentStep === 0);
+            btnNext.disabled = (currentStep === executionTrace.length - 1);
+            stepIndicator.textContent = `Paso ${currentStep + 1} / ${executionTrace.length}`;
+            ctrlStepLabel.textContent = `${currentStep + 1} / ${executionTrace.length}`;
+            lineInfo.textContent = `Línea ${state.line}`;
+
+            // Highlight line in Monaco
+            if (editor) {
+                decorations = editor.deltaDecorations(decorations, [{
+                    range: new monaco.Range(state.line, 1, state.line, 1),
+                    options: {
+                        isWholeLine: true,
+                        className: 'current-line-highlight',
+                        glyphMarginClassName: 'current-line-glyph'
+                    }
+                }]);
+                editor.revealLineInCenterIfOutsideViewport(state.line);
+            }
+
+            renderMemory(state);
+            // Draw arrows after DOM render using rAF for sync
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => drawArrows(state.pointers));
+            });
+        }
+
+        // =============================================
+        //  7. MEMORY RENDERING
+        // =============================================
+        function renderMemory(state) {
+            renderStack(state);
+            renderHeap(state);
+        }
+
+        function renderStack(state) {
+            stackContainer.innerHTML = '';
+
+            if (!state.stack || state.stack.length === 0) {
+                stackContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon">⬚</div><span>Stack vacío</span></div>';
+                return;
+            }
+
+            const frame = document.createElement('div');
+            frame.className = 'stack-frame';
+
+            const header = document.createElement('div');
+            header.className = 'frame-header';
+            header.innerHTML = '<span class="frame-icon">▸</span> main()';
+            frame.appendChild(header);
+
+            state.stack.forEach(varObj => {
+                const cell = document.createElement('div');
+                const isChanged = varObj.changed;
+                cell.className = 'memory-cell' + (isChanged ? ' changed' : '');
+                cell.id = domId('stack-value', varObj.address);
+                cell.dataset.address = varObj.address;
+
+                const changeDot = isChanged ? '<span class="change-dot"></span>' : '';
+                const valClass = getValueClass(varObj);
+
+                cell.innerHTML = `
+                    <span class="var-name">${changeDot}${esc(varObj.name)}</span>
+                    <span class="var-value ${valClass}">${esc(getDisplayValue(varObj))}</span>
+                    <span class="address-label">${esc(varObj.address || '')}</span>
+                `;
+                frame.appendChild(cell);
+            });
+
+            stackContainer.appendChild(frame);
+        }
+
+        function renderHeap(state) {
+            heapContainer.innerHTML = '';
+
+            if (!state.heap || state.heap.length === 0) {
+                heapContainer.style.minHeight = '';
+                heapContainer.innerHTML = '<div class="empty-state"><div class="empty-state-icon">◇</div><span>Sin asignaciones dinámicas</span></div>';
+                return;
+            }
+
+            // Use CSS Grid layout (no absolute positioning)
+            const grid = document.createElement('div');
+            grid.className = 'heap-grid';
+
+            state.heap.forEach(block => {
+                const el = document.createElement('div');
+                el.className = 'heap-block';
+                el.id = domId('heap', block.address);
+                el.dataset.address = block.address;
+
+                // Header
+                const headerEl = document.createElement('div');
+                headerEl.className = 'heap-block-header';
+                headerEl.innerHTML = `
+                    <span class="heap-type">${esc(block.type || 'heap')}</span>
+                    <span class="heap-address">${esc(block.address || '')}</span>
+                `;
+                el.appendChild(headerEl);
+
+                // Body
+                const body = document.createElement('div');
+                body.className = 'heap-body';
+
+                if (Array.isArray(block.fields) && block.fields.length > 0) {
+                    block.fields.forEach(field => {
+                        const fieldEl = document.createElement('div');
+                        fieldEl.className = 'heap-field' + (field.isPointer ? ' pointer-field' : '');
+                        fieldEl.id = domId('heap-field', `${block.address}:${field.name}`);
+
+                        const valClass = getFieldValueClass(field);
+                        fieldEl.innerHTML = `
+                            <span class="heap-field-name">${esc(field.name)}</span>
+                            <span class="heap-field-value ${valClass}">${esc(getDisplayValue(field))}</span>
+                        `;
+                        body.appendChild(fieldEl);
+                    });
+                } else {
+                    const plainVal = document.createElement('div');
+                    plainVal.className = 'heap-plain-value';
+                    plainVal.textContent = block.value || '';
+                    body.appendChild(plainVal);
+                }
+
+                el.appendChild(body);
+                grid.appendChild(el);
+            });
+
+            heapContainer.appendChild(grid);
+        }
+
+        // =============================================
+        //  8. VALUE HELPERS
+        // =============================================
+        function getDisplayValue(item) {
+            if (item.pointerState === 'null') return 'NULL';
+            if (['uninitialized', 'untracked', 'unknown'].includes(item.pointerState)) return 'No inicializado';
+            return item.displayValue || item.value || '';
+        }
+
+        function getValueClass(item) {
+            if (item.pointerState === 'null') return 'null';
+            if (['uninitialized', 'untracked', 'unknown'].includes(item.pointerState)) return 'uninit';
+            return item.isPointer ? 'pointer' : '';
+        }
+
+        function getFieldValueClass(field) {
+            if (field.pointerState === 'null') return 'null';
+            if (['uninitialized', 'untracked', 'unknown'].includes(field.pointerState)) return 'uninit';
+            return field.isPointer ? 'pointer' : '';
+        }
+
+        // =============================================
+        //  9. SVG ARROWS (Optimized)
+        // =============================================
+        const ARROW_DEFS = `<defs>
+            <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                <polygon points="0 0, 10 3.5, 0 7" fill="#d2a8ff" />
+            </marker>
+            <marker id="arrowhead-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                <polygon points="0 0, 10 3.5, 0 7" fill="#58a6ff" />
+            </marker>
+        </defs>`;
+
+        function clearArrows() {
+            arrowsSvg.innerHTML = ARROW_DEFS;
+        }
+
+        function drawArrows(pointers) {
+            clearArrows();
+            if (!pointers || pointers.length === 0) return;
+
+            const svgRect = arrowsSvg.getBoundingClientRect();
+            const drawableEdges = pointers
+                .filter(ptr => ptr.to && ptr.to !== '0x0')
+                .map(ptr => ({
+                    pointer: ptr,
+                    sourceEl: document.getElementById(sourceDomId(ptr)),
+                    targetEl: document.getElementById(domId('heap', ptr.to)),
+                }))
+                .filter(edge => edge.sourceEl && edge.targetEl);
+
+            if (drawableEdges.length === 0) return;
+
+            const edgeStats = buildEdgeStats(drawableEdges);
+            const fragment = document.createDocumentFragment();
+
+            drawableEdges.forEach(edge => {
+                const ptr = edge.pointer;
+                const srcRect = edge.sourceEl.getBoundingClientRect();
+                const tgtRect = edge.targetEl.getBoundingClientRect();
+                const sourceNode = sourceNodeAddress(ptr);
+                const targetNode = ptr.to;
+                const directedKey = `${sourceNode}->${targetNode}`;
+                const pairKey = unorderedPairKey(sourceNode, targetNode);
+                const directedGroup = edgeStats.directed.get(directedKey) || { count: 1, nextIndex: 0 };
+                const index = directedGroup.nextIndex++;
+                const hasReverse = (edgeStats.pairs.get(pairKey) || new Set()).size > 1;
+                const isBack = isBackwardField(ptr);
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', buildArrowPath(srcRect, tgtRect, svgRect, ptr, index, directedGroup.count, hasReverse));
+                path.setAttribute('stroke', isBack ? '#58a6ff' : '#d2a8ff');
+                path.setAttribute('stroke-width', '2');
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke-linecap', 'round');
+                path.setAttribute('marker-end', isBack ? 'url(#arrowhead-blue)' : 'url(#arrowhead)');
+                path.style.opacity = '0.75';
+                path.style.transition = 'd 0.25s ease';
+
+                fragment.appendChild(path);
+            });
+
+            arrowsSvg.appendChild(fragment);
+        }
+
+        function buildEdgeStats(edges) {
+            const directed = new Map();
+            const pairs = new Map();
+
+            edges.forEach(({ pointer }) => {
+                const source = sourceNodeAddress(pointer);
+                const target = pointer.to;
+                const directedKey = `${source}->${target}`;
+                const pairKey = unorderedPairKey(source, target);
+
+                if (!directed.has(directedKey)) directed.set(directedKey, { count: 0, nextIndex: 0 });
+                directed.get(directedKey).count += 1;
+
+                if (!pairs.has(pairKey)) pairs.set(pairKey, new Set());
+                pairs.get(pairKey).add(directedKey);
+            });
+
+            return { directed, pairs };
+        }
+
+        function buildArrowPath(srcRect, tgtRect, svgRect, pointer, index, count, hasReverse) {
+            const source = rectCenter(srcRect, svgRect);
+            const target = rectCenter(tgtRect, svgRect);
+
+            if (sourceNodeAddress(pointer) === pointer.to) {
+                const loopSize = 38 + index * 14;
+                const x = srcRect.right - svgRect.left;
+                const y = srcRect.top + srcRect.height / 2 - svgRect.top;
+                return `M ${x} ${y} C ${x + loopSize} ${y - loopSize}, ${x + loopSize} ${y + loopSize}, ${x} ${y + loopSize}`;
+            }
+
+            const start = edgePoint(srcRect, target, svgRect);
+            const end = edgePoint(tgtRect, source, svgRect);
+            const dx = end.x - start.x;
+            const dy = end.y - start.y;
+            const distance = Math.max(Math.hypot(dx, dy), 1);
+            const normal = { x: -dy / distance, y: dx / distance };
+            const fieldSign = isBackwardField(pointer) ? -1 : 1;
+            const reverseOffset = hasReverse ? 52 : 24;
+            const multiOffset = (index - (count - 1) / 2) * 22;
+            const bend = fieldSign * reverseOffset + multiOffset;
+            const control = {
+                x: (start.x + end.x) / 2 + normal.x * bend,
+                y: (start.y + end.y) / 2 + normal.y * bend,
+            };
+
+            return `M ${start.x} ${start.y} Q ${control.x} ${control.y} ${end.x} ${end.y}`;
+        }
+
+        function rectCenter(rect, svgRect) {
+            return {
+                x: rect.left + rect.width / 2 - svgRect.left,
+                y: rect.top + rect.height / 2 - svgRect.top,
+            };
+        }
+
+        function edgePoint(rect, towardPoint, svgRect) {
+            const center = rectCenter(rect, svgRect);
+            const left = rect.left - svgRect.left;
+            const right = rect.right - svgRect.left;
+            const top = rect.top - svgRect.top;
+            const bottom = rect.bottom - svgRect.top;
+            const dx = towardPoint.x - center.x;
+            const dy = towardPoint.y - center.y;
+
+            if (Math.abs(dx) >= Math.abs(dy)) {
+                return {
+                    x: dx >= 0 ? right : left,
+                    y: clamp(center.y + dy * 0.25, top + 8, bottom - 8),
+                };
+            }
+
+            return {
+                x: clamp(center.x + dx * 0.25, left + 8, right - 8),
+                y: dy >= 0 ? bottom : top,
+            };
+        }
+
+        function clamp(value, min, max) {
+            return Math.min(Math.max(value, min), max);
+        }
+
+        function sourceNodeAddress(pointer) {
+            if (pointer.fromKind === 'heap') {
+                return String(pointer.from || '').split(':')[0];
+            }
+            return pointer.from;
+        }
+
+        function unorderedPairKey(source, target) {
+            return [source, target].sort().join('<->');
+        }
+
+        function sourceDomId(pointer) {
+            if (pointer.fromKind === 'heap') {
+                return domId('heap-field', pointer.from);
+            }
+            return domId('stack-value', pointer.from);
+        }
+
+        function isBackwardField(pointer) {
+            return pointerFieldName(pointer).toLowerCase().includes('prev');
+        }
+
+        function pointerFieldName(pointer) {
+            return pointer.fromField || String(pointer.from || '').split(':')[1] || '';
+        }
+
+        // =============================================
+        //  10. UTILITY
+        // =============================================
+        function domId(prefix, rawValue) {
+            return `${prefix}-${String(rawValue || 'unknown').replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+        }
+
+        function esc(value) {
+            return escapeHtml(value);
+        }
+
+        function escapeHtml(value) {
+            const d = document.createElement('div');
+            d.textContent = String(value);
+            return d.innerHTML;
+        }
+
+        // =============================================
+        //  11. EVENT LISTENERS
+        // =============================================
+        // Debounced resize handler
+        let resizeRAF = null;
+        function onLayoutChange() {
+            if (resizeRAF) cancelAnimationFrame(resizeRAF);
+            resizeRAF = requestAnimationFrame(() => {
+                if (executionTrace.length > 0 && currentStep >= 0) {
+                    drawArrows(executionTrace[currentStep].pointers);
+                }
+            });
+        }
+
+        window.addEventListener('resize', onLayoutChange);
+        visualizerScroll.addEventListener('scroll', onLayoutChange);
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+            // Monaco handles its own key events, so only handle when not focused in editor
+            if (document.activeElement && document.activeElement.closest('.editor-container')) return;
+
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+                if (!btnNext.disabled) { e.preventDefault(); btnNext.click(); }
+            } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                if (!btnPrev.disabled) { e.preventDefault(); btnPrev.click(); }
+            }
+        });
+
+    })();
+    </script>
+</body>
+</html>
