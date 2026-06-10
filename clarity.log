@@ -1,0 +1,38 @@
+2026-06-10 09:30:48,346 - INFO - Starting Clarity++ Server
+2026-06-10 09:30:48,382 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.9:5000
+2026-06-10 09:30:48,382 - INFO - [33mPress CTRL+C to quit[0m
+2026-06-10 09:30:48,383 - INFO -  * Restarting with stat
+2026-06-10 09:30:48,540 - INFO - Starting Clarity++ Server
+2026-06-10 09:30:48,553 - WARNING -  * Debugger is active!
+2026-06-10 09:30:48,561 - INFO -  * Debugger PIN: 761-931-565
+2026-06-10 09:40:36,102 - INFO - Starting Clarity++ Server
+2026-06-10 09:43:00,539 - INFO - Starting Clarity++ Server
+2026-06-10 09:49:05,095 - INFO - Starting Clarity++ Server
+2026-06-10 09:49:05,110 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.9:5000
+2026-06-10 09:49:05,110 - INFO - [33mPress CTRL+C to quit[0m
+2026-06-10 09:49:06,638 - INFO - Browser opened at http://localhost:5000
+2026-06-10 09:49:06,853 - INFO - 127.0.0.1 - - [10/Jun/2026 09:49:06] "GET / HTTP/1.1" 200 -
+2026-06-10 09:49:07,370 - INFO - 127.0.0.1 - - [10/Jun/2026 09:49:07] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+2026-06-10 09:50:04,877 - INFO - 127.0.0.1 - - [10/Jun/2026 09:50:04] "[31m[1mPOST /api/compile_and_run HTTP/1.1[0m" 405 -
+2026-06-10 09:51:11,049 - INFO - 127.0.0.1 - - [10/Jun/2026 09:51:11] "[31m[1mPOST /api/compile_and_run HTTP/1.1[0m" 405 -
+2026-06-10 09:51:31,087 - INFO - Starting Clarity++ Server
+2026-06-10 09:51:31,097 - INFO - [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.9:5000
+2026-06-10 09:51:31,097 - INFO - [33mPress CTRL+C to quit[0m
+2026-06-10 09:51:32,635 - INFO - Browser opened at http://localhost:5000
+2026-06-10 09:51:32,877 - INFO - 127.0.0.1 - - [10/Jun/2026 09:51:32] "[36mGET / HTTP/1.1[0m" 304 -
+2026-06-10 09:51:35,523 - INFO - 127.0.0.1 - - [10/Jun/2026 09:51:35] "[31m[1mPOST /api/compile_and_run HTTP/1.1[0m" 405 -
+2026-06-10 09:52:44,660 - INFO - 127.0.0.1 - - [10/Jun/2026 09:52:44] "[31m[1mPOST /api/compile_and_run HTTP/1.1[0m" 405 -
+2026-06-10 09:52:45,373 - INFO - 127.0.0.1 - - [10/Jun/2026 09:52:45] "[31m[1mPOST /api/compile_and_run HTTP/1.1[0m" 405 -
+2026-06-10 09:52:45,919 - INFO - 127.0.0.1 - - [10/Jun/2026 09:52:45] "[31m[1mPOST /api/compile_and_run HTTP/1.1[0m" 405 -
+2026-06-10 09:52:46,297 - INFO - 127.0.0.1 - - [10/Jun/2026 09:52:46] "[31m[1mPOST /api/compile_and_run HTTP/1.1[0m" 405 -
+2026-06-10 09:52:46,966 - INFO - 127.0.0.1 - - [10/Jun/2026 09:52:46] "[31m[1mPOST /api/compile_and_run HTTP/1.1[0m" 405 -
+2026-06-10 09:52:47,549 - INFO - 127.0.0.1 - - [10/Jun/2026 09:52:47] "[31m[1mPOST /api/compile_and_run HTTP/1.1[0m" 405 -

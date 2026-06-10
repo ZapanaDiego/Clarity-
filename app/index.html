@@ -530,6 +530,27 @@
         }
 
         /* ============================================
+           PROGRESS BAR
+           ============================================ */
+        .progress-container {
+            height: 4px;
+            background: var(--bg-tertiary);
+            width: 100%;
+            display: none;
+        }
+
+        .progress-container.active {
+            display: block;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-blue), var(--accent-purple));
+            width: 0%;
+            transition: width 0.2s ease;
+        }
+
+        /* ============================================
            FLOATING CONTROL BAR
            ============================================ */
         .floating-controls {
@@ -941,6 +962,11 @@
             </section>
         </div>
 
+        <!-- ========== PROGRESS BAR ========== -->
+        <div class="progress-container" id="progress-container">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+
         <!-- ========== LOG PANEL ========== -->
         <div class="log-panel" id="log-panel">
             <div class="log-resize-handle" id="log-resize-handle"></div>
@@ -1189,6 +1215,11 @@ int main() {
             addLog('info', 'Compilando con g++ -g -O0…', true);
             startTimer();
 
+            const progressContainer = $('progress-container');
+            const progressBar = $('progress-bar');
+            progressContainer.classList.add('active');
+            progressBar.style.width = '0%';
+
             try {
                 const response = await fetch('/api/compile_and_run', {
                     method: 'POST',
@@ -1196,52 +1227,94 @@ int main() {
                     body: JSON.stringify({ code })
                 });
 
-                const data = await response.json();
                 removeSpinnersFromLog();
+                
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
 
-                // Log stages
-                if (data.stages) {
-                    data.stages.forEach(s => {
-                        if (s.stage === 'compile') {
-                            addLog(s.status === 'ok' ? 'ok' : 'error',
-                                `Compilación ${s.status === 'ok' ? 'exitosa' : 'fallida'} (${s.ms}ms)`);
-                        } else if (s.stage === 'gdb_init') {
-                            addLog('ok', `Sesión GDB iniciada (${s.ms}ms)`);
-                        } else if (s.stage === 'trace') {
-                            addLog('ok', `Traza completada: ${s.steps} pasos (${s.ms}ms)`);
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop(); // Mantener el último fragmento incompleto
+
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        
+                        let event;
+                        try {
+                            event = JSON.parse(line);
+                        } catch(e) {
+                            continue;
                         }
-                    });
-                }
 
-                if (data.success && data.trace && data.trace.length > 0) {
-                    executionTrace = data.trace;
-                    currentStep = 0;
-
-                    if (data.warning) {
-                        addLog('warn', data.warning);
-                    }
-
-                    addLog('step', `Procesando frames de memoria (Paso 1 de ${executionTrace.length})…`);
-                    updateUI();
-                    btnNext.disabled = false;
-                    btnReset.disabled = false;
-                    addLog('ok', '¡Visualización lista! Navega con los controles.');
-                } else if (data.success) {
-                    addLog('warn', 'El programa compiló, pero no se capturó una traza ejecutable.');
-                } else {
-                    addLog('error', `Error en etapa "${data.stage || 'backend'}"`);
-                    if (data.error) {
-                        addLog('error', data.error);
+                        if (event.status === 'progress') {
+                            const percent = (event.step / event.total) * 100;
+                            progressBar.style.width = `${percent}%`;
+                            
+                            // Log para no saturar
+                            if (event.step % 50 === 0 || event.step === 1) {
+                                addLog('step', `Procesando paso ${event.step}/${event.total}…`);
+                            }
+                        } else if (event.status === 'complete') {
+                            handleComplete(event.data);
+                        } else if (event.status === 'error') {
+                            handleError(event.data);
+                        }
                     }
                 }
+                
             } catch (error) {
                 removeSpinnersFromLog();
                 addLog('error', `Error de conexión: ${error.message}`);
             } finally {
                 stopTimer();
                 setCompiling(false);
+                setTimeout(() => { progressContainer.classList.remove('active'); }, 500);
             }
         });
+
+        function handleComplete(data) {
+            if (data.stages) {
+                data.stages.forEach(s => {
+                    if (s.stage === 'compile') {
+                        addLog(s.status === 'ok' ? 'ok' : 'error',
+                            `Compilación ${s.status === 'ok' ? 'exitosa' : 'fallida'} (${s.ms}ms)`);
+                    } else if (s.stage === 'gdb_init') {
+                        addLog('ok', `Sesión GDB iniciada (${s.ms}ms)`);
+                    } else if (s.stage === 'trace') {
+                        addLog('ok', `Traza completada: ${s.steps} pasos (${s.ms}ms)`);
+                    }
+                });
+            }
+
+            if (data.success && data.trace && data.trace.length > 0) {
+                executionTrace = data.trace;
+                currentStep = 0;
+
+                if (data.warning) {
+                    addLog('warn', data.warning);
+                }
+
+                addLog('step', `Preparando frames de memoria (Paso 1 de ${executionTrace.length})…`);
+                updateUI();
+                btnNext.disabled = false;
+                btnReset.disabled = false;
+                addLog('ok', '¡Visualización lista! Navega con los controles.');
+            } else if (data.success) {
+                addLog('warn', 'El programa compiló, pero no se capturó una traza ejecutable.');
+            }
+        }
+        
+        function handleError(data) {
+            addLog('error', `Error en etapa "${data.stage || 'backend'}"`);
+            if (data.error) {
+                addLog('error', data.error);
+            }
+        }
 
         function setCompiling(isCompiling) {
             btnCompile.disabled = isCompiling;
